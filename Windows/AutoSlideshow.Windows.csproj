@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>AutoSlideshow.Desktop</RootNamespace>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="..\BaiduDrive.cs" Link="Shared\BaiduDrive.cs" />
+    <Compile Include="..\BaiduModels.cs" Link="Shared\BaiduModels.cs" />
+    <Compile Include="..\PageNavigation.cs" Link="Shared\PageNavigation.cs" />
+    <Compile Include="..\SlideTime.cs" Link="Shared\SlideTime.cs" />
+      <Compile Include="..\PdfLinks.cs" Link="Shared\PdfLinks.cs" />
+    <Using Include="System.IO" />
+    <Content Include="..\Help.html" Link="Help.html" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <PackageReference Include="ZXing.Net" Version="0.16.11" />
+  </ItemGroup>
+  <Target Name="CopyScreenSaver" AfterTargets="Build" Condition="Exists('$(TargetDir)$(AssemblyName).exe')">
+    <Copy SourceFiles="$(TargetDir)$(AssemblyName).exe" DestinationFiles="$(TargetDir)AutoSlideshow.scr" SkipUnchangedFiles="true" />
+  </Target>
+</Project>

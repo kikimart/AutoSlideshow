@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="ja">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AutoSlideshow 2026.12.12.01 ヘルプ</title>
+<style>
+:root{color-scheme:light dark;--ink:#17263b;--bg:#edf2f8;--panel:#fff;--line:#d3dfed;--link:#145caa}
+@media(prefers-color-scheme:dark){:root{--ink:#ecf3ff;--bg:#101928;--panel:#182537;--line:#34465e;--link:#9bd0ff}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.75 system-ui,sans-serif}header,main,footer{max-width:960px;margin:auto;padding:20px}header{padding-top:38px}h1{margin:0;font-size:clamp(2rem,6vw,3.5rem);line-height:1.15}h2{margin-top:0;font-size:1.4rem}h3{font-size:1.05rem;margin-bottom:.25em}a{color:var(--link)}nav{display:flex;flex-wrap:wrap;gap:.5em;margin-top:1em}nav a,code{border:1px solid var(--line);border-radius:.45em;padding:.1em .45em;overflow-wrap:anywhere}section{background:var(--panel);border:1px solid var(--line);border-radius:1em;padding:clamp(14px,3vw,28px);margin-bottom:17px;scroll-margin-top:10px}p,ul,ol{margin:.5em 0 1em}li{margin:.25em 0}dt{font-weight:bold}dd{margin:0 0 .75em}footer{padding-top:0}
+</style></head>
+<body><header id="top"><h1>AutoSlideshow</h1><p>操作・設定ヘルプ　バージョン <strong>2026.12.12.01</strong></p>
+<nav aria-label="目次"><a href="#start">はじめに</a><a href="#play">再生と表示</a><a href="#files">ファイルとお気に入り</a><a href="#links">PDFリンクとQR</a><a href="#baidu">百度网盘同期</a><a href="#idle">自動起動とスクリーンセーバー</a><a href="#support">動作条件と困ったとき</a></nav></header>
+<main>
+<section id="start"><h2>1. はじめに</h2>
+<ol><li>設定画面で「フォルダーを選ぶ」または「PDFを選ぶ」（Androidでは「PDFを1件選ぶ」）を押します。フォルダーを指定した場合は、その下のサブフォルダーも対象です。</li><li>画像とPDFがファイルパスの名前順で全画面再生されます。PDFは先頭からページ順に表示します。</li><li>次回は最後に選んだ再生元を開き、前回のファイルとページから再開します。該当ファイルがなければ先頭から、PDFのページが減った場合はそのPDFの最終ページまでの範囲で再開します。</li></ol>
+<p>設定を開くには、Androidは再生画面の長押しまたは戻る操作。Windowsは右上の「設定」または <kbd>Esc</kbd> を使います。「再生する」または「スライドショーを開始」で再生に戻れます。</p></section>
+<section id="play"><h2>2. 再生と表示</h2>
+<dl><dt>表示時間</dt><dd>画像1枚またはPDF1ページを、0.1〜600秒の範囲で指定できます。小数第3位まで入力でき、初期値は5秒です。暗記カードでは「なし」を選ぶと切り替え効果に時間を使いません。</dd>
+<dt>切り替え効果</dt><dd>なし、ページめくり風、下から上・上から下・左から右・右から左のスライド、フェード、ズーム。</dd>
+<dt>ページの並べ方</dt><dd>1ページ、左右に2ページ、上下に2ページ。2ページ表示の自動送りは1–2、3–4のように2ページずつ進みます。最後に1ページ残る場合は1ページを表示して先頭に戻ります。</dd>
+<dt>手動ページ送り</dt><dd>‹・› は1ページ、2ページ表示の «・» は2ページ移動します。Windowsの左右キーは1ページ移動します。画面下部には現在のページ番号または範囲と総ページ数が表示されます。</dd>
+<dt>一時停止・再開</dt><dd>映像部分を軽くタップまたはクリックすると停止し、もう一度操作すると残り時間から再開します。停止中も手動でページを移動できます。Windowsでは再生・停止ボタンまたは <kbd>Space</kbd> も使えます。</dd>
+<dt>明るさ</dt><dd>標準の明るさまたは1〜100%を選べます。Androidでは再生アプリの画面輝度を変更します。Windowsでは画像とPDFを減光します。「対応するモニター本体の明るさを調整」をオンにすると、対応モニターの輝度を変更し、フォーカスが外れたときや終了時に元へ戻します。非対応時は画像とPDFの減光に切り替わります。</dd>
+<dt>画面と向き</dt><dd>Androidの画像は画面を埋めるよう中央を基準に表示し、PDFはページ全体を収めます。端末を回転しても表示中のページと停止状態を維持します。Windowsは枠なしで画面全体に表示し、画像とPDFの縦横比を維持します。通常再生中は両版で画面スリープを抑止します。</dd></dl></section>
+<section id="files"><h2>3. ファイルとお気に入り</h2>
+<ul><li>対応形式はPDF、JPEG、PNG、BMP、GIF、WebPです。WindowsのローカルフォルダーはTIFFも対象です。画像形式は端末のデコーダーに依存し、アニメーションは静止画で表示します。</li><li>再生画面にはファイル名やパスを重ねず、設定画面の「パスをコピー」で確認できます。端末内のファイルはAndroidの共有ストレージURIまたはWindowsの絶対パス、百度はクラウド内のパスです。</li><li>設定でお気に入りの保存先を選び、再生中に「☆」を押すと、表示中のページをPNGで保存します。2ページ表示では各ページを別ファイルにします。保存名には元の名前・ページ番号・日時が含まれます。</li><li>Androidでは、ローカルフォルダーの追加や削除は次の巡回から反映します。Windowsで再生元を読み直すには、設定に戻って再生を開始します。</li></ul></section>
+<section id="links"><h2>4. PDFリンク・クリップボード・QR</h2>
+<ol><li>起動時またはアプリに戻ったとき、クリップボード内のHTTPS URLを検出して確認します。設定の「PDFのQRコードを読む」から、カメラで読み取ったURLでも同じ操作ができます。WindowsではQR画像ファイルも選べます。</li><li>直接PDFを返すリンクを承認すると、ダウンロードして再生元に設定します。サイズ上限は300MBです。ダウンロード中は中止できます。</li><li>複数のURLがある文章では百度の共有リンクを優先し、該当しない場合はPDF拡張子付きのURLを優先します。</li></ol>
+<h3>百度の共有リンク</h3><p><code>https://pan.baidu.com/s/example</code> の直後に <code>提取码: ab12</code> があれば <code>?pwd=ab12</code> を補います。すでに <code>pwd</code> があれば保持し、読み取れない場合は確認画面で手入力できます。一般の共有リンクはAndroidのブラウザーまたは対応アプリ、Windowsのブラウザーで開きます。そこで取得したPDFは設定から1件選んでください。</p></section>
+<section id="baidu"><h2>5. 百度网盘フォルダー同期</h2>
+<ol><li>百度开放平台で登録したアプリの App Key、Secret Key、Refresh Token を用意し、対象アカウントで <code>basic,netdisk</code> の権限を許可します。</li><li>設定の「百度网盘」で、対象フォルダーパス（例 <code>/AutoSlideshow</code>）と認証情報を保存して再生します。ここに指定するのはアカウント内のフォルダーパスです。</li><li>起動時および通常再生中は約10分ごとに同期します。失敗時は約1分後に再試行し、すでに同期済みの素材があれば再生を続けます。スクリーンセーバーでは同期済みの素材を表示します。</li></ol>
+<p>認証情報はAndroidのKeystore、Windowsの現在のユーザーに紐づく暗号化で保護します。「百度の認証情報を削除」で保存した認証情報を消せます。トークンが失効した場合は再発行した値を入力してください。</p></section>
+<section id="idle"><h2>6. 自動起動とスクリーンセーバー</h2>
+<h3>Android</h3><ul><li>「端末の起動時に自動起動」は初期状態でオフです。Android 7〜9では起動完了後に再生します。Android 10以上では、オンにして「標準のホームアプリを選ぶ」から AutoSlideshow を選びます。ホーム操作でもこのアプリが開き、ロック中は解除後に表示します。解除するにはオフにし、必要に応じて元のホームアプリを選びます。</li><li>「スクリーンセーバーの設定」で AutoSlideshow を選び、開始条件と待ち時間を端末側で設定します。充電中など端末が許可する条件で動作し、最初の操作で終了します。ロック中の復帰は端末のロック設定に従います。</li></ul>
+<h3>Windows</h3><ul><li>「Windowsへのサインイン時に自動起動」をオンにすると、現在のユーザーのサインイン時に起動します。オフにすると解除されます。アプリの保存場所を移動した場合は、新しい場所でオフ、オンの順に設定し直してください。</li><li>「スクリーンセーバーの設定」で AutoSlideshow を選び、Windows側で無操作の待ち時間を指定します。マウス、キーボード、タッチ操作で終了します。<code>AutoSlideshow.scr</code> はアプリの実行ファイルと同じフォルダーに置きます。Windows設定内の小さなプレビュー枠には表示されません。</li></ul></section>
+<section id="support"><h2>7. 動作条件と困ったとき</h2>
+<dl><dt>Android</dt><dd>Android 7.0（API 24）以上。この配布APKは暫定で arm64-v8a 専用です。初回にフォルダーのアクセスを許可してください。Android 11以上ではストレージ直下やDownload直下など、端末の選択画面で許可できない場所があります。QRをカメラで読むにはカメラの許可が必要です。</dd>
+<dt>Windows</dt><dd>Windows 10 バージョン2004（ビルド19041）以上と .NET 10 デスクトップランタイム。カメラが使用できない場合は、QR画像ファイルを選べます。</dd>
+<dt>素材が出ない</dt><dd>再生元、読み取り権限、対応形式を確認してください。読み取れないファイルはスキップします。お気に入りの保存に失敗する場合は書き込み可能なフォルダーを指定します。</dd>
+<dt>初期値に戻したい</dt><dd>表示時間は5秒、切り替え効果はなし、明るさは端末標準、並べ方は1ページです。変更後は設定画面で保存してください。</dd></dl></section>
+</main><footer><a href="#top">ページの先頭へ</a></footer></body></html>
