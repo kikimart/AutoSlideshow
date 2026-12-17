@@ -1,4 +1,6 @@
 using System.IO;
+using System.Windows;
+using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using AutoSlideshow;
 using Windows.Data.Pdf;
@@ -42,10 +44,10 @@ internal sealed class LocalSlides
 
     private static bool IsTiff(string path) =>
         Path.GetExtension(path).ToLowerInvariant() is ".tif" or ".tiff";
-    public static async Task<LocalSlides> ScanAsync(IEnumerable<MediaItem> items, CancellationToken token)
+    public static async Task<LocalSlides> ScanAsync(IEnumerable<MediaItem> items, CancellationToken token, bool collage = false)
     {
         var slides = new LocalSlides();
-        foreach (var item in items)
+        foreach (var item in collage ? CollageLayout.SelectItems(items) : items)
         {
             token.ThrowIfCancellationRequested();
             int pages;
@@ -138,6 +140,31 @@ internal sealed class LocalSlides
         rendered.Seek(0);
         using var stream = rendered.AsStreamForRead();
         return ReadBitmap(stream, 0, 0);
+    }
+
+    public async Task<BitmapSource> RenderCollageAsync(int index, int width, int height, int collageCount, CollageStyle style, CancellationToken token)
+    {
+        var photos = new List<BitmapSource>();
+        for (var page = index; page < index + Math.Min(collageCount, Count - index); page++)
+        {
+            token.ThrowIfCancellationRequested();
+            photos.Add(await Task.Run(() => RenderAsync(page, width, height, token), token));
+        }
+        var boxes = CollageLayout.Calculate(photos.Select(photo => (double)photo.PixelWidth / photo.PixelHeight).ToArray(), width, height, style);
+        var visual = new DrawingVisual();
+        using (var drawing = visual.RenderOpen())
+        {
+            drawing.DrawRectangle(Brushes.Black, null, new Rect(0, 0, width, height));
+            for (var i = 0; i < photos.Count; i++)
+            {
+                var box = boxes[i];
+                drawing.DrawImage(photos[i], new Rect(box.Left, box.Top, box.Width, box.Height));
+            }
+        }
+        var bitmap = new RenderTargetBitmap(width, height, 96, 96, PixelFormats.Pbgra32);
+        bitmap.Render(visual);
+        bitmap.Freeze();
+        return bitmap;
     }
 
     private static FileStream Open(string path) =>

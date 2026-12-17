@@ -11,7 +11,8 @@ using Uri = Android.Net.Uri;
 
 namespace AutoSlideshow;
 
-[Activity(Label = "AutoSlideshow", MainLauncher = true, Exported = true,
+[Activity(Name = "com.autoslideshow.player.MainActivity", Label = "AutoSlideshow", MainLauncher = true, Exported = true,
+    LaunchMode = Android.Content.PM.LaunchMode.SingleTask,
     ScreenOrientation = Android.Content.PM.ScreenOrientation.FullSensor,
     Theme = "@android:style/Theme.Material.NoActionBar",
     ConfigurationChanges = Android.Content.PM.ConfigChanges.Orientation |
@@ -104,7 +105,8 @@ public partial class MainActivity : Activity
             AddDisplayedFile(form, displayedSecond);
         AddButton(form, "百度网盘を設定", ShowBaiduSettings);
         AddButton(form, "ヘルプを開く", () => StartActivity(new Intent(this, typeof(HelpActivity))));
-        AddButton(form, "スライドショーの設定", ShowSlideSettings);
+        AddButton(form, "最新版をダウンロード", OpenReleases);
+        AddSlideSettings(form);
         AddButton(form, "スクリーンセーバーの設定", () =>
         {
             try
@@ -183,11 +185,23 @@ public partial class MainActivity : Activity
         Refresh();
     }
 
-    private void ShowSlideSettings()
+    private void OpenReleases()
+    {
+        try
+        {
+            using var intent = new Intent(Intent.ActionView, Uri.Parse("https://github.com/kikimart/AutoSlideshow/releases"));
+            StartActivity(intent);
+        }
+        catch (ActivityNotFoundException)
+        {
+            Toast.MakeText(this, "GitHubを開けるブラウザーが見つかりません。", ToastLength.Long)?.Show();
+        }
+    }
+
+    private void AddSlideSettings(LinearLayout form)
     {
         var options = SlideOptions.Read(preferences);
-        var form = NewForm();
-        form.AddView(new TextView(this) { Text = "スライドショーの設定", TextSize = 28 });
+        form.AddView(new TextView(this) { Text = "スライドショーの設定", TextSize = 22 });
 
         var seconds = new EditText(this)
         {
@@ -217,6 +231,38 @@ public partial class MainActivity : Activity
         form.AddView(new TextView(this) { Text = "ページの並べ方", LabelFor = spread.Id });
         form.AddView(spread);
 
+        var collageCount = new Spinner(this) { Id = View.GenerateViewId() };
+        var countChoices = new ArrayAdapter<string>(this, Android.Resource.Layout.SimpleSpinnerItem,
+            CollageLayout.Counts.Select(count => $"{count}枚").ToArray());
+        countChoices.SetDropDownViewResource(Android.Resource.Layout.SimpleSpinnerDropDownItem);
+        collageCount.Adapter = countChoices;
+        collageCount.SetSelection(options.CollageCount - CollageLayout.MinCount);
+        collageCount.Enabled = options.Spread == SpreadMode.Collage;
+        form.AddView(new TextView(this) { Text = "組写真の枚数", LabelFor = collageCount.Id });
+        form.AddView(collageCount);
+
+        var collageStyle = new Spinner(this) { Id = View.GenerateViewId() };
+        var styleChoices = new ArrayAdapter<string>(this, Android.Resource.Layout.SimpleSpinnerItem, CollageLayout.StyleNames);
+        styleChoices.SetDropDownViewResource(Android.Resource.Layout.SimpleSpinnerDropDownItem);
+        collageStyle.Adapter = styleChoices;
+        collageStyle.SetSelection((int)options.CollageStyle);
+        collageStyle.Enabled = collageCount.Enabled;
+        spread.ItemSelected += (_, args) =>
+        {
+            collageCount.Enabled = args.Position == (int)SpreadMode.Collage;
+            collageStyle.Enabled = collageCount.Enabled;
+        };
+        form.AddView(new TextView(this) { Text = "組写真のレイアウト", LabelFor = collageStyle.Id });
+        form.AddView(collageStyle);
+
+        var order = new Spinner(this);
+        var orderChoices = new ArrayAdapter<string>(this, Android.Resource.Layout.SimpleSpinnerItem, AutomaticOrder.Names);
+        orderChoices.SetDropDownViewResource(Android.Resource.Layout.SimpleSpinnerDropDownItem);
+        order.Adapter = orderChoices;
+        order.SetSelection((int)options.Order);
+        form.AddView(new TextView(this) { Text = "自動送りの順序" });
+        form.AddView(order);
+
         var useSystem = new CheckBox(this)
         {
             Text = "端末の明るさを使う",
@@ -242,7 +288,7 @@ public partial class MainActivity : Activity
 
         var status = new TextView(this);
         form.AddView(status);
-        AddButton(form, "保存", () =>
+        AddButton(form, "再生設定を保存", () =>
         {
             if (!SlideTime.TryParse(seconds.Text, out var duration))
             {
@@ -251,13 +297,11 @@ public partial class MainActivity : Activity
             }
 
             var updated = new SlideOptions((int)(duration * 1000), (SlideEffect)effect.SelectedItemPosition,
-                useSystem.Checked ? -1 : brightness.Progress + 1, (SpreadMode)spread.SelectedItemPosition);
-            if (updated.Save(preferences))
-                ShowSettings();
-            else
-                status.Text = "設定を保存できませんでした。";
+                useSystem.Checked ? -1 : brightness.Progress + 1, (SpreadMode)spread.SelectedItemPosition, (PlaybackOrder)order.SelectedItemPosition,
+                CollageLayout.Counts[Math.Max(0, collageCount.SelectedItemPosition)],
+                (CollageStyle)Math.Max(0, collageStyle.SelectedItemPosition));
+            status.Text = updated.Save(preferences) ? "再生設定を保存しました。" : "設定を保存できませんでした。";
         });
-        AddButton(form, "戻る", () => ShowSettings());
     }
 
     private void ApplyBrightness(int percentage)

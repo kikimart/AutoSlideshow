@@ -8,6 +8,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <RootNamespace>AutoSlideshow.Desktop</RootNamespace>
     <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>AutoSlideshow.ico</ApplicationIcon>
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="..\BaiduDrive.cs" Link="Shared\BaiduDrive.cs" />
@@ -16,7 +17,11 @@
     <Compile Include="..\SlideTime.cs" Link="Shared\SlideTime.cs" />
       <Compile Include="..\PdfLinks.cs" Link="Shared\PdfLinks.cs" />
     <Using Include="System.IO" />
+    <Resource Include="AutoSlideshow.ico" />
     <Content Include="..\Help.html" Link="Help.html" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <Compile Include="..\CollageLayout.cs" Link="Shared\CollageLayout.cs" />
+    <EmbeddedResource Include="..\ThirdParty\justified-layout.js" LogicalName="AutoSlideshow.JustifiedLayout" />
+    <PackageReference Include="Jint" Version="4.4.0" />
     <PackageReference Include="ZXing.Net" Version="0.16.11" />
   </ItemGroup>
   <Target Name="CopyScreenSaver" AfterTargets="Build" Condition="Exists('$(TargetDir)$(AssemblyName).exe')">

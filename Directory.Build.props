@@ -1,9 +1,9 @@
 <Project>
   <PropertyGroup>
-    <AutoSlideshowRelease>2026.12.12.01</AutoSlideshowRelease>
-    <Version>2026.12.12.1</Version>
-    <AssemblyVersion>2026.12.12.1</AssemblyVersion>
-    <FileVersion>2026.12.12.1</FileVersion>
+    <AutoSlideshowRelease>2026.12.17.01</AutoSlideshowRelease>
+    <Version>2026.12.17.1</Version>
+    <AssemblyVersion>2026.12.17.1</AssemblyVersion>
+    <FileVersion>2026.12.17.1</FileVersion>
     <InformationalVersion>$(AutoSlideshowRelease)</InformationalVersion>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
   </PropertyGroup>

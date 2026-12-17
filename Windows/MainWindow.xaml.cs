@@ -34,7 +34,12 @@ public partial class MainWindow : Window
     private bool automaticRender;
     private bool playing;
     private bool paused;
+    private bool IsPreview => playbackOptions.Spread == SpreadMode.Preview;
+    private readonly PreviewSequence previewSequence = new();
+    private bool IsCollage => playbackOptions.Spread == SpreadMode.Collage;
+    private bool IsSpread => playbackOptions.Spread is SpreadMode.Horizontal or SpreadMode.Vertical;
     private bool favoriteSaving;
+    private AutomaticOrder automaticOrder = new();
     private readonly MonitorBrightness monitorBrightness = new();
 
     public MainWindow()
@@ -46,11 +51,16 @@ public partial class MainWindow : Window
         slideTransition = new SlideTransition(SlideLayer, SlideImage, SecondSlideImage, OldSlideLayer, OldSlideImage, OldSecondSlideImage);
         TransitionChoice.ItemsSource = PlaybackOptions.EffectNames;
         SpreadChoice.ItemsSource = PlaybackOptions.SpreadNames;
+        CollageCountChoice.ItemsSource = CollageLayout.Counts;
+        CollageStyleChoice.ItemsSource = CollageLayout.StyleNames;
+        SpreadChoice.SelectionChanged += (_, _) =>
+            CollageCountChoice.IsEnabled = CollageStyleChoice.IsEnabled = SpreadChoice.SelectedIndex == (int)SpreadMode.Collage;
+        OrderChoice.ItemsSource = AutomaticOrder.Names;
         timer.Tick += (_, _) =>
         {
             timer.Stop();
             remaining = TimeSpan.Zero;
-            Navigate(PageNavigation.AutomaticStep(playbackOptions.Spread != SpreadMode.Single), automatic: true);
+            Navigate(PageNavigation.AutomaticStep(IsSpread), automatic: true);
         };
     }
 
@@ -72,6 +82,18 @@ public partial class MainWindow : Window
         importReady = !screenSaver && !configureOnly;
         if (IsActive)
             OnWindowActivated(this, EventArgs.Empty);
+    }
+
+    private void OpenReleases(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            Process.Start(new ProcessStartInfo("https://github.com/kikimart/AutoSlideshow/releases") { UseShellExecute = true })?.Dispose();
+        }
+        catch (System.ComponentModel.Win32Exception)
+        {
+            MessageBox.Show(this, "GitHubを開けるブラウザーが見つかりません。", "AutoSlideshow");
+        }
     }
 
     private void OpenHelp(object sender, RoutedEventArgs e)
@@ -107,6 +129,9 @@ public partial class MainWindow : Window
         SlideSeconds.Text = playbackOptions.Seconds.ToString("0.###");
         TransitionChoice.SelectedIndex = (int)playbackOptions.Effect;
         SpreadChoice.SelectedIndex = (int)playbackOptions.Spread;
+        CollageCountChoice.SelectedItem = playbackOptions.CollageCount;
+        CollageStyleChoice.SelectedIndex = (int)playbackOptions.CollageStyle;
+        OrderChoice.SelectedIndex = (int)playbackOptions.Order;
         NoDimming.IsChecked = playbackOptions.Brightness < 0;
         HardwareBrightness.IsChecked = playbackOptions.UseHardwareBrightness;
         Brightness.Value = playbackOptions.Brightness < 0 ? 100 : playbackOptions.Brightness;
@@ -127,7 +152,10 @@ public partial class MainWindow : Window
         var spread = (SpreadMode)SpreadChoice.SelectedIndex;
         var updated = new PlaybackOptions(seconds, Enum.IsDefined(effect) ? effect : SlideEffect.None,
             NoDimming.IsChecked == true ? -1 : (int)Brightness.Value,
-            Enum.IsDefined(spread) ? spread : SpreadMode.Single, HardwareBrightness.IsChecked == true);
+            Enum.IsDefined(spread) ? spread : SpreadMode.Single, HardwareBrightness.IsChecked == true,
+            (PlaybackOrder)Math.Max(0, OrderChoice.SelectedIndex),
+            CollageCountChoice.SelectedItem is int count ? count : CollageLayout.DefaultCount,
+            (CollageStyle)Math.Max(0, CollageStyleChoice.SelectedIndex));
         try
         {
             if (explicitSave || updated != playbackOptions)
@@ -192,6 +220,8 @@ public partial class MainWindow : Window
         }
 
         StopPlayback();
+        automaticOrder = new AutomaticOrder();
+        previewSequence.Reset();
         settingsBounds = new Rect(Left, Top, Width, Height);
         SettingsStatus.Text = "";
         Title = "AutoSlideshow";
@@ -241,7 +271,7 @@ public partial class MainWindow : Window
             var favoriteFolder = library.FavoriteFolder;
             var isPdf = library.Kind == SourceKind.Pdf;
             loaded = await Task.Run(() => LocalSlides.ScanAsync(isPdf
-                ? [new MediaItem(path, path, true)] : LocalSlides.FromFolder(path, favoriteFolder), token), token);
+                ? [new MediaItem(path, path, true)] : LocalSlides.FromFolder(path, favoriteFolder), token, IsCollage), token);
             token.ThrowIfCancellationRequested();
             slides = loaded;
             if (loaded.Count == 0)
@@ -263,8 +293,19 @@ public partial class MainWindow : Window
         var rows = playbackOptions.Spread == SpreadMode.Vertical ? 2 : 1;
         SlideLayer.Columns = OldSlideLayer.Columns = columns;
         SlideLayer.Rows = OldSlideLayer.Rows = rows;
-        var visibility = playbackOptions.Spread == SpreadMode.Single ? Visibility.Collapsed : Visibility.Visible;
+        var visibility = IsSpread ? Visibility.Visible : Visibility.Collapsed;
         SecondSlideImage.Visibility = OldSecondSlideImage.Visibility = visibility;
+        SlideLayer.Margin = OldSlideLayer.Margin = new Thickness(0, 0, 0, IsPreview ? 162 : 0);
+        PreviousPreviewImage.Source = NextPreviewImage.Source = null;
+    }
+
+    private void ClickPreview(object sender, MouseButtonEventArgs e)
+    {
+        if (sender is not System.Windows.Controls.Image { Source: not null })
+            return;
+
+        e.Handled = true;
+        Navigate(ReferenceEquals(sender, PreviousPreviewImage) ? -1 : 1);
     }
 
     private async void Navigate(int step, bool automatic = false)
@@ -272,7 +313,7 @@ public partial class MainWindow : Window
         if (!playing || (automatic && paused))
             return;
 
-        if (pendingSlides is { } replacement && render is null)
+        if (!IsPreview && pendingSlides is { } replacement && render is null)
         {
             slides = replacement;
             pendingSlides = null;
@@ -288,7 +329,7 @@ public partial class MainWindow : Window
             }
 
             var anchored = shownPrimary is { } visible ? replacement.Find(visible.Path, visible.Page) : -1;
-            await ShowAsync(anchored < 0 ? 0 : PageNavigation.Advance(anchored, step, replacement.Count, automatic), Math.Sign(step), automatic);
+            await ShowAsync(anchored < 0 ? 0 : NextPage(anchored, step, replacement.Count, automatic), Math.Sign(step), automatic);
             return;
         }
 
@@ -299,15 +340,27 @@ public partial class MainWindow : Window
             ArmTimer(playbackOptions.Duration);
             return;
         }
+        if (IsPreview)
+        {
+            if (render is null && (step < 0 ? previewSequence.Previous : previewSequence.Next) is int planned)
+                await ShowAsync(planned, Math.Sign(step), automatic);
+            return;
+        }
         var origin = requested ?? current;
-        await ShowAsync(PageNavigation.Advance(origin, step, list.Count, automatic), Math.Sign(step), automatic);
+        await ShowAsync(NextPage(origin, step, list.Count, automatic), Math.Sign(step), automatic);
     }
+
+    private int NextPage(int index, int step, int count, bool automatic) => IsCollage ? CollageLayout.Advance(index, Math.Sign(step), count, playbackOptions.CollageCount) : automatic
+        ? automaticOrder.Next(playbackOptions.Order, index, step, count)
+        : PageNavigation.Advance(index, step, count);
 
     private async Task ShowAsync(int index, int direction, bool automatic)
     {
         if (session is null || slides is not { } list)
             return;
 
+        if (IsCollage)
+            index = CollageLayout.Start(index, playbackOptions.CollageCount);
         timer.Stop();
         render?.Cancel();
         using var request = CancellationTokenSource.CreateLinkedTokenSource(session.Token);
@@ -324,14 +377,16 @@ public partial class MainWindow : Window
             await renderGate.WaitAsync(token);
             try
             {
-                for (var attempts = 0; attempts < list.Count; attempts++, index = PageNavigation.Advance(index, direction, list.Count))
+                for (var attempts = 0; attempts < list.Count; attempts++, index = NextPage(index, direction, list.Count, false))
                 {
                     token.ThrowIfCancellationRequested();
                     BitmapSource bitmap;
                     try
                     {
                         var page = index;
-                        bitmap = await Task.Run(() => list.RenderAsync(page, width, height, token), token);
+                        bitmap = IsCollage
+                            ? await list.RenderCollageAsync(page, width, height, playbackOptions.CollageCount, playbackOptions.CollageStyle, token)
+                            : await Task.Run(() => list.RenderAsync(page, width, height, token), token);
                     }
                     catch (Exception) when (!token.IsCancellationRequested)
                     {
@@ -339,7 +394,7 @@ public partial class MainWindow : Window
                     }
 
                     BitmapSource? second = null;
-                    if (spread != SpreadMode.Single && index + 1 < list.Count)
+                    if (IsSpread && index + 1 < list.Count)
                     {
                         try
                         {
@@ -354,6 +409,18 @@ public partial class MainWindow : Window
                     current = index;
                     shownPrimary = list.Describe(index);
                     shownSecondary = second is null ? null : list.Describe(index + 1);
+                    if (IsPreview && list.Count > 1)
+                    {
+                        automaticRender = false;
+                        PreviousPreviewImage.Source = NextPreviewImage.Source = null;
+                        previewSequence.Present(index, direction, false,
+                            () => automaticOrder.Next(playbackOptions.Order, index, 1, list.Count));
+                        var before = await ReadPreviewAsync(list, previewSequence.Previous, token);
+                        var after = await ReadPreviewAsync(list, previewSequence.Next, token);
+                        token.ThrowIfCancellationRequested();
+                        PreviousPreviewImage.Source = before;
+                        NextPreviewImage.Source = after;
+                    }
                     UpdateFileInformation();
                     RememberPage(shownPrimary);
                     UpdateControls();
@@ -386,6 +453,14 @@ public partial class MainWindow : Window
                 automaticRender = false;
             }
         }
+    }
+
+    private static async Task<BitmapSource?> ReadPreviewAsync(LocalSlides list, int? index, CancellationToken token)
+    {
+        if (index is not int page)
+            return null;
+        try { return await Task.Run(() => list.RenderAsync(page, 240, 144, token), token); }
+        catch (Exception) when (!token.IsCancellationRequested) { return null; }
     }
 
     private void ArmTimer(TimeSpan time)
@@ -430,15 +505,17 @@ public partial class MainWindow : Window
     private void UpdateControls()
     {
         var count = slides?.Count ?? 0;
-        PreviousButton.IsEnabled = NextButton.IsEnabled = current >= 0 && count > 1;
-        var spread = playbackOptions.Spread != SpreadMode.Single;
+        NextButton.IsEnabled = current >= 0 && count > 1;
+        PreviousButton.IsEnabled = NextButton.IsEnabled && (!IsPreview || previewSequence.Previous.HasValue);
+        var spread = IsSpread;
         PreviousTwoButton.Visibility = NextTwoButton.Visibility = spread ? Visibility.Visible : Visibility.Collapsed;
         PreviousTwoButton.IsEnabled = NextTwoButton.IsEnabled = current >= 0 && count > 2;
         FavoriteButton.IsEnabled = current >= 0 && !favoriteSaving;
         PauseButton.IsEnabled = current >= 0;
         PauseIcon.Data = paused ? PlayGlyph : PauseGlyph;
         AutomationProperties.SetName(PauseButton, paused ? "再開" : "一時停止");
-        var pages = shownSecondary is null ? $"{current + 1}" : $"{current + 1}–{current + 2}";
+        var end = IsCollage ? current + Math.Min(count - current, playbackOptions.CollageCount) : current + (shownSecondary is null ? 1 : 2);
+        var pages = end == current + 1 ? $"{end}" : $"{current + 1}–{end}";
         PageCounter.Text = current < 0 ? "— / —" : $"{pages} / {count}" + (paused ? "　·　一時停止中" : "");
     }
 

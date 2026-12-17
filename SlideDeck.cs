@@ -110,6 +110,44 @@ internal sealed class SlideDeck(ContentResolver resolver, string scratch) : IDis
         return Media.RenderPage(pdf, index - start, width, height);
     }
 
+    public Bitmap RenderCollage(int index, int width, int height, int collageCount, CollageStyle style, CancellationToken token)
+    {
+        var photos = new List<Bitmap>();
+        try
+        {
+            for (var page = index; page < index + Math.Min(collageCount, Count - index); page++)
+            {
+                token.ThrowIfCancellationRequested();
+                photos.Add(Render(page, width, height));
+            }
+            var boxes = CollageLayout.Calculate(photos.Select(photo => (double)photo.Width / photo.Height).ToArray(), width, height, style);
+            var result = Bitmap.CreateBitmap(width, height, Bitmap.Config.Argb8888!)!;
+            try
+            {
+                using var canvas = new Canvas(result);
+                using var paint = new Paint(PaintFlags.FilterBitmap);
+                canvas.DrawColor(Color.Black);
+                for (var i = 0; i < photos.Count; i++)
+                {
+                    var box = boxes[i];
+                    using var rect = new RectF((float)box.Left, (float)box.Top, (float)(box.Left + box.Width), (float)(box.Top + box.Height));
+                    canvas.DrawBitmap(photos[i], null, rect, paint);
+                }
+                return result;
+            }
+            catch
+            {
+                result.Dispose();
+                throw;
+            }
+        }
+        finally
+        {
+            foreach (var photo in photos)
+                photo.Dispose();
+        }
+    }
+
     private Stream OpenImage(MediaItem item) => item.Local
         ? resolver.OpenInputStream(Uri.Parse(item.Location)!) ?? throw new IOException()
         : File.OpenRead(item.Location);

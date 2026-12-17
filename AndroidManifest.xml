@@ -9,5 +9,24 @@
       <category android:name="android.intent.category.HOME" />
     </intent>
   </queries>
-  <application android:label="AutoSlideshow" android:allowBackup="false" android:enableOnBackInvokedCallback="false" android:usesCleartextTraffic="false" />
+  <application android:label="AutoSlideshow" android:icon="@mipmap/app_icon" android:allowBackup="false" android:enableOnBackInvokedCallback="false" android:usesCleartextTraffic="false">
+    <activity android:name="com.autoslideshow.player.MainActivity"
+        android:exported="true" android:launchMode="singleTask"
+        android:screenOrientation="fullSensor" android:theme="@android:style/Theme.Material.NoActionBar"
+        android:configChanges="orientation|screenSize|keyboardHidden">
+      <intent-filter>
+        <action android:name="android.intent.action.MAIN" />
+        <category android:name="android.intent.category.LAUNCHER" />
+      </intent-filter>
+    </activity>
+    <activity-alias android:name="com.autoslideshow.player.HomeEntryActivity"
+        android:targetActivity="com.autoslideshow.player.MainActivity"
+        android:enabled="false" android:exported="true">
+      <intent-filter>
+        <action android:name="android.intent.action.MAIN" />
+        <category android:name="android.intent.category.HOME" />
+        <category android:name="android.intent.category.DEFAULT" />
+      </intent-filter>
+    </activity-alias>
+  </application>
 </manifest>

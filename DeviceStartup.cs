@@ -46,9 +46,3 @@ public sealed class StartupReceiver : BroadcastReceiver
         context.StartActivity(start);
     }
 }
-
-[Activity(Name = DeviceStartup.HomeName, Label = "AutoSlideshow", Enabled = false, Exported = true,
-    ScreenOrientation = ScreenOrientation.FullSensor, LaunchMode = LaunchMode.SingleTask, Theme = "@android:style/Theme.Material.NoActionBar",
-    ConfigurationChanges = ConfigChanges.Orientation | ConfigChanges.ScreenSize | ConfigChanges.KeyboardHidden)]
-[IntentFilter([Intent.ActionMain], Categories = [Intent.CategoryHome, Intent.CategoryDefault])]
-public sealed class HomeEntryActivity : MainActivity;

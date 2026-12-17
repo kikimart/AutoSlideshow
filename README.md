@@ -1,6 +1,23 @@
 # AutoSlideshow
 
-リリース **2026.12.12.01**。全機能と操作手順は [HTMLヘルプ](Help.html) を参照してください。両版とも設定の「ヘルプを開く」から開けます。
+リリース **2026.12.17.01**。全機能と操作手順は [HTMLヘルプ](Help.html) を参照してください。両版とも設定の「ヘルプを開く」から開けます。
+
+## 最新版のダウンロードと配布
+
+Android版・Windows版ともに、設定の「最新版をダウンロード」から [GitHub Releases](https://github.com/kikimart/AutoSlideshow/releases) を開きます。リポジトリにアクセスできる GitHub アカウントでログインし、最新版の Assets から Android 用 APK または Windows 用 ZIP を取得します。Windows 用 ZIP は展開して `AutoSlideshow.Windows.exe` を開きます。
+
+配布担当者はリポジトリ直下から Windows 用 ZIP を次の手順で作成できます。
+
+```powershell
+$bundle = Join-Path $env:TEMP ("AutoSlideshow-release-" + [guid]::NewGuid())
+dotnet publish .\Windows\AutoSlideshow.Windows.csproj -c Release -r win-x64 --self-contained true -o "$bundle\Windows"
+if ($LASTEXITCODE -ne 0) { throw "Windows publish failed" }
+Compress-Archive -Path "$bundle\Windows\*" -DestinationPath "$bundle\AutoSlideshow-Windows-x64.zip"
+```
+
+Android 版は Visual Studio で Release 構成の APK を作成し、配布用の鍵で署名します。既存のインストールへ上書きするには前回と同じ署名鍵を使い、配布版を更新するたびに `ApplicationVersion` を増やしてください。署名鍵とパスワードはリポジトリに保存しません。
+
+[新しいリリースを作成](https://github.com/kikimart/AutoSlideshow/releases/new)し、対象コミットとバージョンのタグを選びます。署名済み APK と Windows 用 ZIP を Assets に添付し、最新版として公開します。
 
 ## Android版
 

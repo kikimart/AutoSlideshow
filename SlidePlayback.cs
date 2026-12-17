@@ -32,7 +32,16 @@ internal sealed class SlidePlayback : IDisposable
     private bool paused;
     private long pausedAt;
     private long deadline;
+    private bool IsPreview => options.Spread == SpreadMode.Preview;
+    private readonly PreviewSequence previewSequence = new();
+    private readonly ImageView? previousPreview;
+    private readonly ImageView? nextPreview;
+    private Bitmap? previousThumbnail;
+    private Bitmap? nextThumbnail;
+    private bool IsCollage => options.Spread == SpreadMode.Collage;
+    private bool IsSpread => options.Spread is SpreadMode.Horizontal or SpreadMode.Vertical;
     private int direction;
+    private readonly AutomaticOrder automaticOrder = new();
     private bool redrawPending;
     private (int Width, int Height) layoutSize;
     private int navigationVersion;
@@ -67,8 +76,28 @@ internal sealed class SlidePlayback : IDisposable
 
         back = new PageLayer(context, options.Spread);
         front = new PageLayer(context, options.Spread);
-        canvas.AddView(back.View, new FrameLayout.LayoutParams(-1, -1));
-        canvas.AddView(front.View, new FrameLayout.LayoutParams(-1, -1));
+        int Dp(int value) => (int)Math.Round(value * context.Resources!.DisplayMetrics!.Density);
+        var slideArea = new FrameLayout.LayoutParams(-1, -1) { BottomMargin = IsPreview ? Dp(132) : 0 };
+        canvas.AddView(back.View, new FrameLayout.LayoutParams(slideArea));
+        canvas.AddView(front.View, slideArea);
+        if (IsPreview)
+        {
+            previousPreview = AddPreview(GravityFlags.Left, "前のページに移動", -1);
+            nextPreview = AddPreview(GravityFlags.Right, "次のページに移動", 1);
+        }
+
+        ImageView AddPreview(GravityFlags side, string description, int step)
+        {
+            var image = new ImageView(context) { ContentDescription = description };
+            image.SetScaleType(ImageView.ScaleType.FitCenter);
+            image.Click += (_, _) => Navigate(step);
+            image.Clickable = false;
+            Root.AddView(image, new FrameLayout.LayoutParams(Dp(116), Dp(68), GravityFlags.Bottom | side)
+            {
+                BottomMargin = Dp(62), LeftMargin = Dp(12), RightMargin = Dp(12)
+            });
+            return image;
+        }
 
         status = new TextView(context) { Gravity = GravityFlags.Center, TextSize = 18, Text = "読み込み中…" };
         status.SetTextColor(Color.White);
@@ -80,7 +109,6 @@ internal sealed class SlidePlayback : IDisposable
             openSettings();
         };
 
-        int Dp(int value) => (int)Math.Round(value * context.Resources!.DisplayMetrics!.Density);
         bar = new LinearLayout(context) { Visibility = ViewStates.Gone };
         bar.SetGravity(GravityFlags.CenterVertical);
         bar.SetPadding(Dp(6), Dp(5), Dp(6), Dp(5));
@@ -108,12 +136,12 @@ internal sealed class SlidePlayback : IDisposable
         next.Click += (_, _) => Navigate(1);
         previousTwo.Click += (_, _) => Navigate(-2);
         nextTwo.Click += (_, _) => Navigate(2);
-        if (options.Spread != SpreadMode.Single)
+        if (IsSpread)
             bar.AddView(previousTwo, new LinearLayout.LayoutParams(size, size));
         bar.AddView(previous, new LinearLayout.LayoutParams(size, size));
         bar.AddView(counter, new LinearLayout.LayoutParams(-2, -2));
         bar.AddView(next, new LinearLayout.LayoutParams(size, size));
-        if (options.Spread != SpreadMode.Single)
+        if (IsSpread)
             bar.AddView(nextTwo, new LinearLayout.LayoutParams(size, size));
         bar.AddView(favoriteButton, new LinearLayout.LayoutParams(size, size));
         var footer = new FrameLayout.LayoutParams(-2, -2, GravityFlags.Bottom | GravityFlags.CenterHorizontal)
@@ -172,7 +200,7 @@ internal sealed class SlidePlayback : IDisposable
                 try
                 {
                     // Refresh at the start of each new forward cycle so local and synced changes appear.
-                    if (position >= 0 && step > 0 && (long)position + step >= deck.Count)
+                    if (!IsPreview && position >= 0 && step > 0 && (long)position + (IsCollage ? options.CollageCount : step) >= deck.Count)
                     {
                         updated = await LoadAsync(read, resolver, scratch, token);
                         if (updated.Count == 0)
@@ -194,11 +222,22 @@ internal sealed class SlidePlayback : IDisposable
                     var anchor = updated is not null && firstPage is { } previousPage
                         ? updated.Find(previousPage.Key, previousPage.Index) : position;
                     var candidate = position < 0
-                        ? (resumeKey is null ? 0 : Math.Max(0, target.Find(resumeKey, resumePage)))
-                        : anchor < 0 ? 0 : PageNavigation.Advance(anchor, step, target.Count, automatic: !manual && !redraw);
+                        ? (resumeKey is not null && target.Find(resumeKey, resumePage) is >= 0 and var saved ? saved : IsCollage ? 0 : automaticOrder.Next(options.Order, -1, PageNavigation.AutomaticStep(IsSpread), target.Count))
+                        : anchor < 0 ? 0 : manual || redraw || IsPreview ? PageNavigation.Advance(anchor, step, target.Count)
+                        : automaticOrder.Next(options.Order, anchor, step, target.Count);
+                    if (IsPreview && position >= 0 && !redraw)
+                    {
+                        var planned = step < 0 ? previewSequence.Previous : previewSequence.Next;
+                        if (planned is null)
+                            continue;
+                        candidate = planned.Value;
+                    }
+                    if (IsCollage)
+                        candidate = updated is not null ? 0 : position < 0 ? CollageLayout.Start(candidate, options.CollageCount)
+                            : CollageLayout.Advance(position, Math.Sign(step), target.Count, options.CollageCount);
                     var displayed = false;
                     var attemptLimit = redraw ? 1 : target.Count;
-                    for (var attempts = 0; attempts < attemptLimit; attempts++, candidate = PageNavigation.Advance(candidate, Math.Sign(step), target.Count))
+                    for (var attempts = 0; attempts < attemptLimit; attempts++, candidate = IsCollage ? CollageLayout.Advance(candidate, 1, target.Count, options.CollageCount) : PageNavigation.Advance(candidate, Math.Sign(step), target.Count))
                     {
                         token.ThrowIfCancellationRequested();
                         if (navigation != navigationVersion || (!manual && !redraw && position >= 0 && pause != pauseVersion))
@@ -214,14 +253,14 @@ internal sealed class SlidePlayback : IDisposable
                         try
                         {
                             var index = candidate;
-                            slide = await Task.Run(() => target.Render(index, width, height), token);
+                            slide = await Task.Run(() => IsCollage ? target.RenderCollage(index, width, height, options.CollageCount, options.CollageStyle, token) : target.Render(index, width, height), token);
                         }
                         catch (Exception) when (!token.IsCancellationRequested)
                         {
                             continue;
                         }
 
-                        if (options.Spread != SpreadMode.Single && candidate + 1 < target.Count)
+                        if (IsSpread && candidate + 1 < target.Count)
                         {
                             try
                             {
@@ -256,7 +295,19 @@ internal sealed class SlidePlayback : IDisposable
                         position = candidate;
                         firstPage = deck.Describe(position);
                         secondPage = second is null ? null : deck.Describe(position + 1);
+                        if (IsPreview && deck.Count > 1)
+                            previewSequence.Present(position, Math.Sign(step), redraw,
+                                () => automaticOrder.Next(options.Order, position, 1, deck.Count));
                         Present(slide, second, position, deck.Count, Math.Sign(step), redraw);
+                        if (IsPreview)
+                        {
+                            previousPreview!.Clickable = nextPreview!.Clickable = false;
+                            previousPreview.SetImageDrawable(null);
+                            nextPreview.SetImageDrawable(null);
+                            previousThumbnail = await UpdatePreviewAsync(deck, previewSequence.Previous, previousPreview!, previousThumbnail, token);
+                            nextThumbnail = await UpdatePreviewAsync(deck, previewSequence.Next, nextPreview!, nextThumbnail, token);
+                            previous.Enabled = previewSequence.Previous.HasValue;
+                        }
                         onPresented(firstPage, secondPage);
                         displayed = true;
                         break;
@@ -289,13 +340,17 @@ internal sealed class SlidePlayback : IDisposable
         }
     }
 
-    private static async Task<SlideDeck> LoadAsync(Func<CancellationToken, List<MediaItem>> read,
+    private async Task<SlideDeck> LoadAsync(Func<CancellationToken, List<MediaItem>> read,
         ContentResolver resolver, string scratch, CancellationToken token)
     {
         var deck = new SlideDeck(resolver, scratch);
         try
         {
-            await Task.Run(() => deck.Load(read(token), token), token);
+            await Task.Run(() =>
+            {
+                var items = read(token);
+                deck.Load(IsCollage ? CollageLayout.SelectItems(items) : items, token);
+            }, token);
             return deck;
         }
         catch
@@ -315,7 +370,7 @@ internal sealed class SlidePlayback : IDisposable
             if (redrawPending)
                 return 0;
             if (!paused && deadline <= Now)
-                return PageNavigation.AutomaticStep(options.Spread != SpreadMode.Single);
+                return PageNavigation.AutomaticStep(IsSpread);
 
             if (input.Task.IsCompleted)
                 input = new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -363,7 +418,8 @@ internal sealed class SlidePlayback : IDisposable
 
     private string PageLabel()
     {
-        var label = secondPage is null ? $"{shownPage} / {totalPages}" : $"{shownPage}–{shownPage + 1} / {totalPages}";
+        var end = IsCollage ? shownPage + Math.Min(options.CollageCount - 1, totalPages - shownPage) : shownPage + (secondPage is null ? 0 : 1);
+        var label = end == shownPage ? $"{shownPage} / {totalPages}" : $"{shownPage}–{end} / {totalPages}";
         return paused ? label + "  Ⅱ" : label;
     }
 
@@ -453,12 +509,36 @@ internal sealed class SlidePlayback : IDisposable
         back.Clear();
     }
 
+    private static async Task<Bitmap?> UpdatePreviewAsync(SlideDeck deck, int? index, ImageView view, Bitmap? old, CancellationToken token)
+    {
+        Bitmap? bitmap = null;
+        if (index is int page)
+        {
+            try { bitmap = await Task.Run(() => deck.Render(page, 240, 144), token); }
+            catch (Exception) when (!token.IsCancellationRequested) { }
+        }
+        if (token.IsCancellationRequested)
+        {
+            bitmap?.Dispose();
+            token.ThrowIfCancellationRequested();
+        }
+        view.SetImageBitmap(bitmap);
+        view.Clickable = bitmap is not null;
+        old?.Dispose();
+        return bitmap;
+    }
+
     public void Dispose() => ClearFrame();
 
     private void ClearFrame()
     {
         FinishTransition();
         front.Clear();
+        previousPreview?.SetImageDrawable(null);
+        nextPreview?.SetImageDrawable(null);
+        previousThumbnail?.Dispose();
+        nextThumbnail?.Dispose();
+        previousThumbnail = nextThumbnail = null;
         firstPage = secondPage = null;
         bar.Visibility = ViewStates.Gone;
     }
@@ -467,6 +547,7 @@ internal sealed class SlidePlayback : IDisposable
     {
         public LinearLayout View { get; }
         private readonly ImageView first;
+        private readonly bool preview;
         private readonly ImageView? second;
         public Bitmap? First { get; private set; }
         public Bitmap? Second { get; private set; }
@@ -477,9 +558,10 @@ internal sealed class SlidePlayback : IDisposable
             {
                 Orientation = spread == SpreadMode.Vertical ? Orientation.Vertical : Orientation.Horizontal
             };
+            preview = spread == SpreadMode.Preview;
             first = CreateImage(context);
             View.AddView(first, Parameters(spread));
-            if (spread != SpreadMode.Single)
+            if (spread is SpreadMode.Horizontal or SpreadMode.Vertical)
             {
                 second = CreateImage(context);
                 View.AddView(second, Parameters(spread));
@@ -487,7 +569,7 @@ internal sealed class SlidePlayback : IDisposable
         }
 
         private static LinearLayout.LayoutParams Parameters(SpreadMode spread) =>
-            spread == SpreadMode.Single ? new(-1, -1) :
+            spread is SpreadMode.Single or SpreadMode.Collage or SpreadMode.Preview ? new(-1, -1) :
             spread == SpreadMode.Vertical ? new(-1, 0, 1) : new(0, -1, 1);
 
         public void Set(Bitmap bitmap, bool isPdf, Bitmap? other, bool otherIsPdf)
@@ -495,7 +577,7 @@ internal sealed class SlidePlayback : IDisposable
             Clear();
             First = bitmap;
             Second = other;
-            first.SetScaleType(isPdf ? ImageView.ScaleType.FitCenter : ImageView.ScaleType.CenterCrop);
+            first.SetScaleType(isPdf || preview ? ImageView.ScaleType.FitCenter : ImageView.ScaleType.CenterCrop);
             first.SetImageBitmap(bitmap);
             if (second is not null)
             {

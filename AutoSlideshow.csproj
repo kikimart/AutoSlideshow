@@ -8,7 +8,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <AndroidManifest>AndroidManifest.xml</AndroidManifest>
     <ApplicationId>com.autoslideshow.player</ApplicationId>
-    <ApplicationVersion>12</ApplicationVersion>
+    <ApplicationVersion>13</ApplicationVersion>
     <ApplicationDisplayVersion>$(AutoSlideshowRelease)</ApplicationDisplayVersion>
     <RuntimeIdentifiers>android-arm64</RuntimeIdentifiers>
     <EmbedAssembliesIntoApk>true</EmbedAssembliesIntoApk>
@@ -17,6 +17,8 @@
   </PropertyGroup>
   <ItemGroup>
     <EmbeddedResource Include="Help.html" LogicalName="AutoSlideshow.Help.html" />
+    <EmbeddedResource Include="ThirdParty\justified-layout.js" LogicalName="AutoSlideshow.JustifiedLayout" />
+    <PackageReference Include="Jint" Version="4.4.0" />
     <PackageReference Include="ZXing.Net" Version="0.16.11" />
   </ItemGroup>
 </Project>

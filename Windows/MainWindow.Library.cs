@@ -229,9 +229,11 @@ public partial class MainWindow
     private int FindResumeIndex(LocalSlides loaded)
     {
         var comparison = library.Kind == SourceKind.Baidu ? StringComparison.Ordinal : StringComparison.OrdinalIgnoreCase;
-        return resume is { } previous && previous.Kind == library.Kind &&
+        var restored = resume is { } previous && previous.Kind == library.Kind &&
             string.Equals(previous.Source, SourceId, comparison)
-            ? Math.Max(0, loaded.Find(previous.Path, previous.Page)) : 0;
+            ? loaded.Find(previous.Path, previous.Page) : -1;
+        return restored >= 0 ? restored : IsCollage ? 0 : automaticOrder.Next(playbackOptions.Order, -1,
+            PageNavigation.AutomaticStep(IsSpread), loaded.Count);
     }
 
     private async void UseBaidu(object sender, RoutedEventArgs e)
@@ -307,8 +309,8 @@ public partial class MainWindow
         }
     }
 
-    private static Task<LocalSlides> ReadBaiduDeckAsync(BaiduDrive drive, CancellationToken token) =>
-        Task.Run(() => LocalSlides.ScanAsync(drive.ReadPlaylist(), token), token);
+    private Task<LocalSlides> ReadBaiduDeckAsync(BaiduDrive drive, CancellationToken token) =>
+        Task.Run(() => LocalSlides.ScanAsync(drive.ReadPlaylist(), token, IsCollage), token);
 
     private void ShowPlayerMessage(string text)
     {
